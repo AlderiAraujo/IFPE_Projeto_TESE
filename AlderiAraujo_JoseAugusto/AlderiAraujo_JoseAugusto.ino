@@ -52,6 +52,7 @@ Keypad teclado = Keypad(makeKeymap(teclas), pinosLinhas, pinosColunas, LINHAS, C
 // Motor DC
 byte dcVelocidade = 0;       // 0 a 255 (PWM)
 byte dcSentido = 1;          // 1 = Horário, 2 = Anti-horário
+byte dcPorcentagem = 0;
 
 // Servo Motor
 int servoAnguloAtual = 0;    // 0 a 180 graus
@@ -136,12 +137,11 @@ void atualizarDisplay() {
       break;
 
     case MOTOR_DC: {
-      int pct = map(dcVelocidade, 0, 255, 0, 100);
       lcdCursor(0, 0);
-      lcdPrint("1.MOTOR DC");
+      lcdPrint("1.MOTOR DC ");
+      lcdPrint((dcSentido == 1) ? "Hor." : "Anti.");
       lcdCursor(0, 1);
-      lcdPrint("Vel:" + String(pct) + "% ");
-      lcdPrint((dcSentido == 1) ? "Hor" : "Anti");
+      lcdPrint(" Vel:" + String(dcPorcentagem) + "% " + bufferDigitacao);
       break;
     }
 
@@ -201,17 +201,22 @@ void loop() {
   // --- CONTROLE DO MOTOR DC ---
   if (motorAtual == MOTOR_DC) {
     if (tecla >= '0' && tecla <= '9') {
-      int nivel = tecla - '0'; // Converte char '0'..'9' para int 0..9
-      dcVelocidade = map(nivel, 0, 9, 0, 255);
-    } 
-    else if (tecla == '*') {
-      dcSentido = 1; // Horário
-    } 
-    else if (tecla == '#') {
-      dcSentido = 2; // Anti-horário
+      if (bufferDigitacao.length() < 3) bufferDigitacao += tecla; 
+    } else if (tecla == '*') {
+      dcSentido = (dcSentido == 1) ? 2 : 1; // Alterna Horário / Anti-horário
+      bufferDigitacao = "";
+      enviarDadosSlave(0);
+    } else if (tecla == '#') {
+      if (bufferDigitacao.length() > 0) {
+        int pct = bufferDigitacao.toInt();
+        if (pct > 100) pct = 100;
+        dcPorcentagem = pct;
+        dcVelocidade = map(dcPorcentagem, 0, 100, 0, 255);
+        bufferDigitacao = "";
+        enviarDadosSlave(0);
+      }
     }
     atualizarDisplay();
-    enviarDadosSlave(0);
   }
 
   // --- CONTROLE DO SERVO MOTOR ---
